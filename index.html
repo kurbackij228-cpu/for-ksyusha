@@ -98,37 +98,14 @@
 
     const phrase = "для*тебя*";
     let width = 360, height = 500, cols = 50, rows = 40;
-    const cellW = 6.5;
-    const cellH = 10.8;
+    const cellW = 6.4;
+    const cellH = 10.6;
 
     let bloom = 0.0;
     let targetBloom = 1.0;
     let frame = 0;
     let wishIndex = 1;
     let particles = [];
-
-    // Точная раскладка лепестков как на скриншоте из TikTok (от центра к внешним лепесткам)
-    const petalSpecs = [
-        // Внутренняя закрученная серединка (4 лепестка)
-        { angle: -1.6, dist: 0.14, rx: 0.26, ry: 0.22, layer: 0 },
-        { angle: 0.2,  dist: 0.16, rx: 0.28, ry: 0.24, layer: 0 },
-        { angle: 2.1,  dist: 0.16, rx: 0.28, ry: 0.24, layer: 0 },
-        { angle: -2.9, dist: 0.18, rx: 0.30, ry: 0.25, layer: 0 },
-
-        // Средний ярус округлых лепестков (5 лепестков)
-        { angle: -1.1, dist: 0.36, rx: 0.36, ry: 0.32, layer: 1 },
-        { angle: 0.15, dist: 0.38, rx: 0.38, ry: 0.34, layer: 1 },
-        { angle: 1.35, dist: 0.38, rx: 0.38, ry: 0.34, layer: 1 },
-        { angle: 2.55, dist: 0.38, rx: 0.38, ry: 0.34, layer: 1 },
-        { angle: -2.3, dist: 0.36, rx: 0.36, ry: 0.32, layer: 1 },
-
-        // Внешний ярус крупных широких лепестков (5 лепестков, формирующих силуэт со скриншота)
-        { angle: -1.55, dist: 0.56, rx: 0.44, ry: 0.40, layer: 2 }, // верхний
-        { angle: -0.25, dist: 0.60, rx: 0.48, ry: 0.42, layer: 2 }, // правый верхний
-        { angle: 0.95,  dist: 0.60, rx: 0.48, ry: 0.44, layer: 2 }, // правый нижний
-        { angle: 2.25,  dist: 0.60, rx: 0.48, ry: 0.44, layer: 2 }, // левый нижний
-        { angle: -2.85, dist: 0.60, rx: 0.48, ry: 0.42, layer: 2 }  // левый верхний
-    ];
 
     function resize() {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -174,60 +151,54 @@
 
     canvas.addEventListener('click', rebloom);
 
-    function getRoseShade(nx, ny, b, t) {
-        if (Math.hypot(nx, ny) > 1.35) return 0;
+    // Плоская проекция розы «вид сверху» с вложенными складками-ракушками внутри 5 широких лепестков
+    function getFlatRoseShade(nx, ny, b, t) {
+        const r = Math.hypot(nx, ny);
+        const maxOuter = 0.25 + 0.85 * b;
+        if (r > maxOuter * 1.15) return 0;
 
-        let finalShade = 0;
+        const theta = Math.atan2(ny, nx);
+        const rot = t * 0.008;
 
-        // Отрисовка от внутренних лепестков к внешним: каждый следующий лепесток перекрывает нижний,
-        // оставляя глубокую тёмную тень у своего основания и светло-розовую кромку по внешнему краю
-        for (let i = 0; i < petalSpecs.length; i++) {
-            const p = petalSpecs[i];
-            const layerDelay = p.layer * 0.14;
-            const localB = Math.max(0.05, Math.min(1.0, (b * 1.28) - layerDelay));
+        // 1. Внешний 5-лепестковый волнистый силуэт (точно как на скриншоте: верх, два боковых крыла и два нижних)
+        const baseAngle = theta + 0.22 + rot;
+        const mainLobes = 0.80 + 0.17 * Math.cos(5 * baseAngle) + 0.06 * Math.sin(10 * baseAngle);
+        const outerLimit = maxOuter * mainLobes;
 
-            const sway = Math.sin(t * 0.025 + i * 0.7) * 0.035 * localB;
-            const angle = p.angle + sway;
+        if (r > outerLimit) return 0;
 
-            // В закрытом бутоне лепестки собраны ближе к центру и чуть вытянуты вверх
-            const dist = p.dist * (0.22 + 0.78 * localB);
-            const px = Math.cos(angle) * dist;
-            const py = Math.sin(angle) * dist - (1 - localB) * 0.12;
+        // Нормализованное расстояние от центра до внешнего края лепестка [0..1]
+        const u = r / outerLimit;
 
-            const dx = nx - px;
-            const dy = ny - py;
-            const cosA = Math.cos(-angle);
-            const sinA = Math.sin(-angle);
-            const lx = dx * cosA - dy * sinA;
-            const ly = dx * sinA + dy * cosA;
+        // 2. Вложенные дуги-складки (создают эффект многослойных лепестков на плоскости как на фото)
+        // Смещаем фазу волн для каждого яруса, чтобы лепестки ложились внахлёст
+        const layerAngle = theta * 5 + Math.sin(u * 6.5 - b * 2.0) * 1.35 + rot * 5;
+        const foldWave = Math.cos(layerAngle);
 
-            const rx = p.rx * (0.42 + 0.58 * localB);
-            const ry = p.ry * (0.38 + 0.62 * localB);
+        // Концентрические гребни лепестков от центра к краю (5 ярусов складок)
+        const rings = Math.sin(u * Math.PI * 5.2 - b * 1.5 + 0.35 * foldWave);
 
-            // Лёгкая волнистость края лепестка как на скриншоте
-            const aLocal = Math.atan2(ly, lx);
-            const wave = 1.0 + 0.06 * Math.cos(aLocal * 2) + 0.04 * Math.sin(aLocal * 3 + i);
-            const dNorm = Math.hypot(lx / rx, ly / ry) / wave;
+        // Комбинируем концентрические складки и угловые стыки лепестков
+        let shade = 0.42 + 0.34 * rings + 0.18 * foldWave;
 
-            if (dNorm <= 1.0) {
-                // Положение от основания лепестка (внутри бутона, lx < 0) до внешнего края (lx > 0)
-                const outward = Math.max(0, Math.min(1, (lx / rx + 0.85) / 1.85));
-
-                // Глубокий тёмный «карман» у основания лепестка (как чёрно-бордовые дуги на скриншоте)
-                let shade = 0.06 + Math.pow(outward, 1.8) * 0.62;
-
-                // Яркий светящийся кант по внешнему полукругу лепестка
-                if (dNorm > 0.78 && outward > 0.35) {
-                    const rim = ((dNorm - 0.78) / 0.22) * outward;
-                    shade += rim * 0.45;
-                }
-
-                // Внешний лепесток перекрывает внутренний (создавая чёткую тёмную границу нахлёста)
-                finalShade = Math.min(1.0, shade);
+        // 3. Тёмная сердцевина-кольцо в самом центре (как тёмный провал вокруг центрального бутона на фото)
+        if (u < 0.26) {
+            const centerCore = 1.0 - Math.abs(u - 0.12) / 0.14;
+            shade = Math.max(0.08, centerCore * 0.85);
+            if (u > 0.18 && u < 0.26) {
+                shade *= 0.25; // тёмное кольцо вокруг центра
             }
         }
 
-        return finalShade;
+        // 4. Светло-розовый, почти белый светящийся кант по самой кромке каждого лепестка
+        if (u > 0.88) {
+            const rim = (u - 0.88) / 0.12;
+            shade += rim * 0.42;
+        }
+
+        // Плавное затухание в глубоких тенях (чтобы тёмные буквы были еле видны, как на скриншоте)
+        shade = Math.max(0.06, Math.min(1.0, shade));
+        return shade;
     }
 
     function render() {
@@ -238,7 +209,7 @@
         }
 
         const breathe = Math.sin(frame * 0.04) * 0.018 * bloom;
-        const currentBloom = Math.max(0.02, bloom + breathe);
+        const currentBloom = Math.max(0.04, bloom + breathe);
 
         ctx.fillStyle = '#030304';
         ctx.fillRect(0, 0, width, height);
@@ -247,26 +218,25 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
-        const size = Math.min(width, height) * 0.44;
+        const size = Math.min(width, height) * 0.46;
         const cx = width / 2;
         const cy = height / 2;
 
         for (let r = 0; r < rows; r++) {
             const py = (r + 0.5) * cellH;
             const ny = (py - cy) / size;
-            if (Math.abs(ny) > 1.35) continue;
+            if (Math.abs(ny) > 1.25) continue;
 
             for (let c = 0; c < cols; c++) {
                 const px = (c + 0.5) * cellW;
                 const nx = (px - cx) / size;
-                if (Math.abs(nx) > 1.35) continue;
+                if (Math.abs(nx) > 1.25) continue;
 
-                const bright = getRoseShade(nx, ny, currentBloom, frame);
-                if (bright > 0.07) {
-                    // Палитра 1-в-1 со скриншота: от глубокого тёмно-вишнёвого к насыщенному малиновому и светло-розовому канту
-                    const red = Math.round(70 + 185 * bright);
-                    const green = Math.round(4 + 145 * Math.pow(bright, 2.6));
-                    const blue = Math.round(22 + 175 * Math.pow(bright, 2.0));
+                const bright = getFlatRoseShade(nx, ny, currentBloom, frame);
+                if (bright > 0.05) {
+                    const red = Math.round(65 + 190 * bright);
+                    const green = Math.round(4 + 150 * Math.pow(bright, 2.5));
+                    const blue = Math.round(20 + 180 * Math.pow(bright, 1.9));
 
                     ctx.fillStyle = `rgb(${red}, ${green}, ${blue})`;
                     const ch = phrase[(r * 3 + c) % phrase.length];

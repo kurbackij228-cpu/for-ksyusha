@@ -3,121 +3,241 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Для Ксюши ❤️</title>
-    <!-- Подключаем официальный скрипт Telegram -->
-    <script src="https://telegram.org"></script>
-    <!-- Подключаем скрипт для конфетти -->
-    <script src="https://jsdelivr.net"></script>
+    <title>для тебя 🌸</title>
     <style>
-        body {
+        * {
+            box-sizing: border-box;
             margin: 0;
-            padding: 20px;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%);
-            color: #333;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            background-color: #050505;
+            color: #ff4d6d;
+            font-family: 'Courier New', Courier, monospace;
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: center;
+            justify-content: space-between;
             min-height: 100vh;
-            box-sizing: border-box;
-            text-align: center;
             overflow: hidden;
+            padding: 15px 10px 25px;
         }
-        .card {
-            background: rgba(255, 255, 255, 0.92);
-            padding: 30px 20px;
-            border-radius: 24px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-            max-width: 360px;
+        .canvas-wrap {
+            position: relative;
             width: 100%;
-            backdrop-filter: blur(10px);
-        }
-        .heart {
-            font-size: 64px;
-            animation: pulse 1.5s infinite;
-            margin-bottom: 10px;
-            display: inline-block;
-            cursor: pointer;
-        }
-        @keyframes pulse {
-            0% { transform: scale(1); }
-            50% { transform: scale(1.15); }
-            100% { transform: scale(1); }
-        }
-        h1 {
-            font-size: 24px;
-            margin: 10px 0;
-            color: #d6336c;
-        }
-        p {
-            font-size: 16px;
-            line-height: 1.5;
-            color: #555;
-            min-height: 75px;
+            flex: 1;
             display: flex;
             align-items: center;
             justify-content: center;
         }
-        button {
-            background: #ff477e;
-            color: white;
-            border: none;
-            padding: 15px 25px;
-            font-size: 16px;
-            font-weight: bold;
-            border-radius: 14px;
-            cursor: pointer;
-            width: 100%;
-            margin-top: 15px;
-            box-shadow: 0 4px 15px rgba(255, 71, 126, 0.4);
-            transition: transform 0.1s;
+        canvas {
+            display: block;
+            max-width: 100%;
+            max-height: 100%;
         }
-        button:active {
-            transform: scale(0.96);
+        .footer {
+            text-align: center;
+            z-index: 10;
+            max-width: 340px;
+            width: 100%;
+        }
+        .title {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-size: 18px;
+            font-weight: 600;
+            color: #ff758f;
+            margin-bottom: 6px;
+            text-shadow: 0 0 12px rgba(255, 77, 109, 0.5);
+        }
+        .wish {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-size: 13px;
+            line-height: 1.4;
+            color: #c9a0a8;
+            min-height: 38px;
+            margin-bottom: 12px;
+        }
+        .btn {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: rgba(255, 77, 109, 0.16);
+            border: 1px solid rgba(255, 77, 109, 0.5);
+            color: #ff8fa3;
+            padding: 10px 22px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn:active {
+            transform: scale(0.95);
+            background: rgba(255, 77, 109, 0.3);
         }
     </style>
 </head>
 <body>
 
-<div class="card">
-    <div class="heart" onclick="fireConfetti()">❤️</div>
-    <h1>Привет, Ксюша!</h1>
-    <p id="reason-text">Нажми на кнопку ниже, чтобы узнать, почему я тебя так сильно люблю ✨</p>
-    <button onclick="nextReason()">Нажми на меня</button>
+<div class="canvas-wrap" onclick="triggerBloom()">
+    <canvas id="roseCanvas"></canvas>
+</div>
+
+<div class="footer">
+    <div class="title">для тебя, Ксюша ✨</div>
+    <div class="wish" id="wishText">нажми на розу, чтобы она распустилась...</div>
+    <button class="btn" id="bloomBtn" onclick="triggerBloom()">раскрыть 🌸</button>
 </div>
 
 <script>
-    const tg = window.Telegram.WebApp;
-    tg.expand();
+    const canvas = document.getElementById('roseCanvas');
+    const ctx = canvas.getContext('2d');
 
-    // Можешь поменять или добавить свои фразы здесь:
-    const reasons = [
-        "Ксюша, за твою невероятную улыбку, которая делает любой мой день лучше ☀️",
-        "За то, как тепло и уютно мне рядом с тобой 🤗",
-        "За твоё чувство юмора — с тобой можно смеяться бесконечно 😂",
-        "За то, что ты всегда меня поддерживаешь и понимаешь ❤️",
-        "Просто за то, что ты есть в моей жизни. Ксюша, ты — лучшее, что со мной случилось! 💖"
+    const wishes = [
+        "ты очень классный друг — пусть каждый твой день приносит крутые эмоции ✨",
+        "пусть у тебя всегда всё получается, а поводов для улыбки будет максимум 🌸",
+        "очень ценю нашу дружбу — с тобой всегда легко и по-настоящему душевно 💫",
+        "оставайся такой же яркой и искренней! этот маленький сюрприз для тебя 🌷"
     ];
 
-    let currentIndex = -1;
+    let width, height, cx, cy, scale;
+    let bloomProgress = 0.25; // Начальное полураскрытое состояние
+    let targetBloom = 1.0;    // Сразу плавно раскрывается при открытии
+    let time = 0;
+    let wishIdx = 0;
+    let particles = [];
 
-    function fireConfetti() {
-        confetti({
-            particleCount: 70,
-            spread: 60,
-            origin: { y: 0.6 }
-        });
+    const phrase = "для*тебя*";
+
+    function resize() {
+        const dpr = window.devicePixelRatio || 1;
+        width = Math.min(window.innerWidth, 440);
+        height = window.innerHeight * 0.72;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        canvas.style.width = width + 'px';
+        canvas.style.height = height + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        cx = width / 2;
+        cy = height / 2;
+        scale = Math.min(width, height) / 340;
     }
 
-    function nextReason() {
-        currentIndex = (currentIndex + 1) % reasons.length;
-        document.getElementById('reason-text').innerText = reasons[currentIndex];
-        fireConfetti();
-        if (tg.HapticFeedback) {
-            tg.HapticFeedback.impactOccurred('light');
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Генерация точек лепестков розы в полярных координатах
+    function getRosePoint(u, v, bloom) {
+        // u: угол [0..2PI * слои], v: радиус от центра [0..1]
+        const petals = 5;
+        const theta = u;
+        const layer = Math.floor(u / (Math.PI * 2));
+        const maxLayers = 4;
+        const layerRatio = layer / maxLayers;
+
+        // Форма лепестка розы
+        const petalWave = Math.abs(Math.sin((petals / 2) * theta + layer * 0.65));
+        const rBase = (25 + layer * 26 * bloom + v * (42 + 48 * bloom)) * (0.65 + 0.45 * petalWave);
+
+        // Лёгкое сжатие по вертикали и изгиб бутона
+        const x = rBase * Math.cos(theta) * scale;
+        const y = (rBase * Math.sin(theta) * 0.92 - (1 - bloom) * (1 - v) * 20) * scale;
+
+        return { x: cx + x, y: cy + y, layerRatio, v, petalWave };
+    }
+
+    function triggerBloom() {
+        if (targetBloom < 0.9) {
+            targetBloom = 1.0;
+        } else {
+            // При повторном нажатии — лёгкий импульс раскрытия и смена пожелания
+            bloomProgress = 0.65;
+            targetBloom = 1.0;
+        }
+        document.getElementById('wishText').innerText = wishes[wishIdx % wishes.length];
+        wishIdx++;
+        document.getElementById('bloomBtn').innerText = "ещё пожелание ✨";
+        spawnTextParticles();
+    }
+
+    function spawnTextParticles() {
+        const chars = ['д','л','я','*','т','е','б','я','✨'];
+        for (let i = 0; i < 28; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 1 + Math.random() * 2.5;
+            particles.push({
+                x: cx + (Math.random() - 0.5) * 80,
+                y: cy + (Math.random() - 0.5) * 80,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed - 0.5,
+                char: chars[Math.floor(Math.random() * chars.length)],
+                alpha: 1,
+                size: 10 + Math.random() * 4
+            });
         }
     }
+
+    function draw() {
+        time += 0.025;
+        bloomProgress += (targetBloom - bloomProgress) * 0.04;
+
+        ctx.fillStyle = '#050505';
+        ctx.fillRect(0, 0, width, height);
+
+        const breathe = Math.sin(time) * 0.03;
+        const currentBloom = Math.max(0.15, bloomProgress + breathe);
+
+        ctx.font = `bold ${Math.max(8, Math.round(9.5 * scale))}px "Courier New", monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        let charIndex = 0;
+        const totalLayers = 4;
+
+        for (let layer = 0; layer < totalLayers; layer++) {
+            const vSteps = 6;
+            for (let vi = 1; vi <= vSteps; vi++) {
+                const v = vi / vSteps;
+                const circumference = 2 * Math.PI * (25 + layer * 26 + v * 65) * scale;
+                const stepCount = Math.max(14, Math.floor(circumference / (6.8 * scale)));
+
+                for (let s = 0; s < stepCount; s++) {
+                    const u = layer * Math.PI * 2 + (s / stepCount) * Math.PI * 2 + Math.sin(time * 0.7 + layer) * 0.04;
+                    const pt = getRosePoint(u, v, currentBloom);
+
+                    // Градиент цвета от тёмно-бордового в глубине до ярко-розового на краях лепестков
+                    const brightness = Math.min(1, v * 0.65 + pt.petalWave * 0.45);
+                    const r = Math.round(130 + 125 * brightness);
+                    const g = Math.round(15 + 65 * Math.pow(brightness, 2));
+                    const b = Math.round(45 + 95 * Math.pow(brightness, 1.5));
+
+                    ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+                    const ch = phrase[charIndex % phrase.length];
+                    ctx.fillText(ch, pt.x, pt.y);
+                    charIndex++;
+                }
+            }
+        }
+
+        // Отрисовка разлетающихся букв-частиц
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.alpha -= 0.018;
+            if (p.alpha <= 0) {
+                particles.splice(i, 1);
+                continue;
+            }
+            ctx.fillStyle = `rgba(255, 117, 143, ${p.alpha})`;
+            ctx.font = `bold ${p.size}px "Courier New", monospace`;
+            ctx.fillText(p.char, p.x, p.y);
+        }
+
+        requestAnimationFrame(draw);
+    }
+
+    draw();
 </script>
 
 </body>

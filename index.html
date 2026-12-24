@@ -13,7 +13,7 @@
             -webkit-tap-highlight-color: transparent;
         }
         body {
-            background-color: #050505;
+            background-color: #030305;
             color: #ff4d6d;
             font-family: 'Courier New', Courier, monospace;
             display: flex;
@@ -22,222 +22,238 @@
             justify-content: space-between;
             min-height: 100vh;
             overflow: hidden;
-            padding: 15px 10px 25px;
-        }
-        .canvas-wrap {
-            position: relative;
-            width: 100%;
-            flex: 1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
         }
         canvas {
             display: block;
-            max-width: 100%;
-            max-height: 100%;
+            width: 100vw;
+            height: 78vh;
+            cursor: pointer;
         }
-        .footer {
+        .bottom-panel {
+            height: 22vh;
+            width: 100%;
+            max-width: 380px;
+            padding: 0 20px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
             text-align: center;
             z-index: 10;
-            max-width: 340px;
-            width: 100%;
         }
-        .title {
+        .name-tag {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            font-size: 18px;
+            font-size: 16px;
             font-weight: 600;
             color: #ff758f;
             margin-bottom: 6px;
-            text-shadow: 0 0 12px rgba(255, 77, 109, 0.5);
+            letter-spacing: 0.4px;
         }
-        .wish {
+        .wish-text {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             font-size: 13px;
             line-height: 1.4;
-            color: #c9a0a8;
-            min-height: 38px;
-            margin-bottom: 12px;
+            color: #b8929a;
+            min-height: 36px;
+            margin-bottom: 10px;
         }
-        .btn {
+        .bloom-btn {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: rgba(255, 77, 109, 0.16);
-            border: 1px solid rgba(255, 77, 109, 0.5);
+            background: rgba(255, 51, 95, 0.14);
+            border: 1px solid rgba(255, 77, 109, 0.45);
             color: #ff8fa3;
-            padding: 10px 22px;
-            border-radius: 20px;
-            font-size: 14px;
+            padding: 9px 24px;
+            border-radius: 99px;
+            font-size: 13px;
             font-weight: 600;
             cursor: pointer;
-            transition: all 0.2s;
+            transition: transform 0.15s, background 0.2s;
         }
-        .btn:active {
+        .bloom-btn:active {
             transform: scale(0.95);
-            background: rgba(255, 77, 109, 0.3);
+            background: rgba(255, 51, 95, 0.28);
         }
     </style>
 </head>
 <body>
 
-<div class="canvas-wrap" onclick="triggerBloom()">
-    <canvas id="roseCanvas"></canvas>
-</div>
+<canvas id="asciiCanvas"></canvas>
 
-<div class="footer">
-    <div class="title">для тебя, Ксюша ✨</div>
-    <div class="wish" id="wishText">нажми на розу, чтобы она распустилась...</div>
-    <button class="btn" id="bloomBtn" onclick="triggerBloom()">раскрыть 🌸</button>
+<div class="bottom-panel">
+    <div class="name-tag">для тебя, Ксюша ✨</div>
+    <div class="wish-text" id="wishBox">спасибо за то, что ты есть — ты очень красивая ✨</div>
+    <button class="bloom-btn" id="actionBtn" onclick="rebloom()">раскрыть 🌸</button>
 </div>
 
 <script>
-    const canvas = document.getElementById('roseCanvas');
+    const canvas = document.getElementById('asciiCanvas');
     const ctx = canvas.getContext('2d');
 
     const wishes = [
-        "ты очень классный друг — пусть каждый твой день приносит крутые эмоции ✨",
-        "пусть у тебя всегда всё получается, а поводов для улыбки будет максимум 🌸",
-        "очень ценю нашу дружбу — с тобой всегда легко и по-настоящему душевно 💫",
+        "спасибо за то, что ты есть — ты очень красивая ✨",
+        "очень ценю нашу дружбу — с тобой всегда легко, весело и душевно 💫",
+        "ты невероятная и очень красивая — спасибо, что ты рядом 🌸",
         "оставайся такой же яркой и искренней! этот маленький сюрприз для тебя 🌷"
     ];
 
-    let width, height, cx, cy, scale;
-    let bloomProgress = 0.25; // Начальное полураскрытое состояние
-    let targetBloom = 1.0;    // Сразу плавно раскрывается при открытии
-    let time = 0;
-    let wishIdx = 0;
-    let particles = [];
+    const pattern = "для*тебя*";
+    let width, height, cols, rows;
+    const cellW = 7.2;
+    const cellH = 11.5;
 
-    const phrase = "для*тебя*";
+    let bloom = 0.08;
+    let targetBloom = 1.0;
+    let time = 0;
+    let lastTime = performance.now();
+    let wishIndex = 1;
+    let particles = [];
 
     function resize() {
         const dpr = window.devicePixelRatio || 1;
-        width = Math.min(window.innerWidth, 440);
-        height = window.innerHeight * 0.72;
+        width = window.innerWidth;
+        height = window.innerHeight * 0.78;
         canvas.width = width * dpr;
         canvas.height = height * dpr;
-        canvas.style.width = width + 'px';
-        canvas.style.height = height + 'px';
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        cx = width / 2;
-        cy = height / 2;
-        scale = Math.min(width, height) / 340;
+
+        cols = Math.floor(width / cellW);
+        rows = Math.floor(height / cellH);
     }
 
     window.addEventListener('resize', resize);
     resize();
 
-    // Генерация точек лепестков розы в полярных координатах
-    function getRosePoint(u, v, bloom) {
-        // u: угол [0..2PI * слои], v: радиус от центра [0..1]
-        const petals = 5;
-        const theta = u;
-        const layer = Math.floor(u / (Math.PI * 2));
-        const maxLayers = 4;
-        const layerRatio = layer / maxLayers;
-
-        // Форма лепестка розы
-        const petalWave = Math.abs(Math.sin((petals / 2) * theta + layer * 0.65));
-        const rBase = (25 + layer * 26 * bloom + v * (42 + 48 * bloom)) * (0.65 + 0.45 * petalWave);
-
-        // Лёгкое сжатие по вертикали и изгиб бутона
-        const x = rBase * Math.cos(theta) * scale;
-        const y = (rBase * Math.sin(theta) * 0.92 - (1 - bloom) * (1 - v) * 20) * scale;
-
-        return { x: cx + x, y: cy + y, layerRatio, v, petalWave };
-    }
-
-    function triggerBloom() {
-        if (targetBloom < 0.9) {
-            targetBloom = 1.0;
-        } else {
-            // При повторном нажатии — лёгкий импульс раскрытия и смена пожелания
-            bloomProgress = 0.65;
-            targetBloom = 1.0;
-        }
-        document.getElementById('wishText').innerText = wishes[wishIdx % wishes.length];
-        wishIdx++;
-        document.getElementById('bloomBtn').innerText = "ещё пожелание ✨";
-        spawnTextParticles();
-    }
-
-    function spawnTextParticles() {
-        const chars = ['д','л','я','*','т','е','б','я','✨'];
-        for (let i = 0; i < 28; i++) {
+    function spawnParticles(count = 35) {
+        const cx = width / 2;
+        const cy = height / 2;
+        for (let i = 0; i < count; i++) {
             const angle = Math.random() * Math.PI * 2;
-            const speed = 1 + Math.random() * 2.5;
+            const dist = 30 + Math.random() * 95;
             particles.push({
-                x: cx + (Math.random() - 0.5) * 80,
-                y: cy + (Math.random() - 0.5) * 80,
-                vx: Math.cos(angle) * speed,
-                vy: Math.sin(angle) * speed - 0.5,
-                char: chars[Math.floor(Math.random() * chars.length)],
-                alpha: 1,
-                size: 10 + Math.random() * 4
+                x: cx + Math.cos(angle) * dist,
+                y: cy + Math.sin(angle) * dist,
+                vx: (Math.random() - 0.5) * 55,
+                vy: -20 - Math.random() * 45,
+                phase: Math.random() * Math.PI * 2,
+                alpha: 1.0,
+                char: pattern[Math.floor(Math.random() * pattern.length)]
             });
         }
     }
 
-    function draw() {
-        time += 0.025;
-        bloomProgress += (targetBloom - bloomProgress) * 0.04;
+    function rebloom() {
+        if (bloom > 0.85) {
+            bloom = 0.25;
+        }
+        targetBloom = 1.0;
+        spawnParticles(45);
+        document.getElementById('wishBox').innerText = wishes[wishIndex % wishes.length];
+        wishIndex++;
+        document.getElementById('actionBtn').innerText = "ещё раз ✨";
+    }
 
-        ctx.fillStyle = '#050505';
-        ctx.fillRect(0, 0, width, height);
+    canvas.addEventListener('click', rebloom);
 
-        const breathe = Math.sin(time) * 0.03;
-        const currentBloom = Math.max(0.15, bloomProgress + breathe);
+    function sampleRose(nx, ny, b, t) {
+        const r = Math.hypot(nx, ny * 1.08);
+        const angle = Math.atan2(ny, nx);
 
-        ctx.font = `bold ${Math.max(8, Math.round(9.5 * scale))}px "Courier New", monospace`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
+        const maxR = 0.28 + 0.76 * b;
+        if (r > maxR + 0.12) return 0;
 
-        let charIndex = 0;
-        const totalLayers = 4;
+        let maxShade = 0;
+        const totalRings = 6;
 
-        for (let layer = 0; layer < totalLayers; layer++) {
-            const vSteps = 6;
-            for (let vi = 1; vi <= vSteps; vi++) {
-                const v = vi / vSteps;
-                const circumference = 2 * Math.PI * (25 + layer * 26 + v * 65) * scale;
-                const stepCount = Math.max(14, Math.floor(circumference / (6.8 * scale)));
+        for (let ring = 0; ring < totalRings; ring++) {
+            const ringProgress = ring / (totalRings - 1);
+            const ringBloom = Math.max(0.05, Math.min(1, b * 1.25 - ringProgress * 0.25));
 
-                for (let s = 0; s < stepCount; s++) {
-                    const u = layer * Math.PI * 2 + (s / stepCount) * Math.PI * 2 + Math.sin(time * 0.7 + layer) * 0.04;
-                    const pt = getRosePoint(u, v, currentBloom);
+            const petals = ring < 2 ? 3 : 5;
+            const twist = ring * 1.15 + Math.sin(t * 0.8 + ring) * 0.04;
 
-                    // Градиент цвета от тёмно-бордового в глубине до ярко-розового на краях лепестков
-                    const brightness = Math.min(1, v * 0.65 + pt.petalWave * 0.45);
-                    const r = Math.round(130 + 125 * brightness);
-                    const g = Math.round(15 + 65 * Math.pow(brightness, 2));
-                    const b = Math.round(45 + 95 * Math.pow(brightness, 1.5));
+            const wave = Math.cos(petals * (angle + twist));
+            const lobe = 0.78 + 0.26 * wave + 0.08 * Math.cos(2 * petals * (angle + twist));
 
-                    ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
-                    const ch = phrase[charIndex % phrase.length];
-                    ctx.fillText(ch, pt.x, pt.y);
-                    charIndex++;
+            const outerR = (0.14 + ringProgress * 0.78 * ringBloom) * lobe;
+            const innerR = outerR * (ring === 0 ? 0.0 : 0.42);
+
+            if (r <= outerR && r >= innerR * 0.7) {
+                const localPos = (r - innerR * 0.7) / Math.max(0.01, outerR - innerR * 0.7);
+                const edgeHighlight = Math.pow(localPos, 1.35);
+                const rim = localPos > 0.88 ? 0.28 : 0;
+                const shade = Math.min(1, 0.18 + edgeHighlight * 0.72 + rim);
+
+                if (shade > maxShade) {
+                    maxShade = shade;
                 }
             }
         }
 
-        // Отрисовка разлетающихся букв-частиц
+        return maxShade;
+    }
+
+    function render(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        time += dt;
+
+        bloom += (targetBloom - bloom) * (1 - Math.exp(-2.2 * dt));
+        const breathe = Math.sin(time * 1.6) * 0.018 * bloom;
+        const currentBloom = Math.max(0.08, bloom + breathe);
+
+        ctx.fillStyle = '#030305';
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.font = 'bold 10.5px "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const minDim = Math.min(width, height * 1.05);
+        const cx = width / 2;
+        const cy = height / 2;
+
+        for (let row = 0; row < rows; row++) {
+            const py = (row + 0.5) * cellH;
+            const ny = (py - cy) / (minDim * 0.46);
+            if (Math.abs(ny) > 1.25) continue;
+
+            for (let col = 0; col < cols; col++) {
+                const px = (col + 0.5) * cellW;
+                const nx = (px - cx) / (minDim * 0.46);
+                if (Math.abs(nx) > 1.25) continue;
+
+                const shade = sampleRose(nx, ny, currentBloom, time);
+                if (shade > 0.08) {
+                    const r = Math.round(95 + 160 * shade);
+                    const g = Math.round(8 + 95 * Math.pow(shade, 2.4));
+                    const b = Math.round(35 + 130 * Math.pow(shade, 1.8));
+
+                    ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+                    const ch = pattern[(row * 3 + col) % pattern.length];
+                    ctx.fillText(ch, px, py);
+                }
+            }
+        }
+
         for (let i = particles.length - 1; i >= 0; i--) {
             const p = particles[i];
-            p.x += p.vx;
-            p.y += p.vy;
-            p.alpha -= 0.018;
+            p.x += p.vx * dt;
+            p.y += (p.vy + Math.sin(time * 3 + p.phase) * 18) * dt;
+            p.alpha -= 0.75 * dt;
+
             if (p.alpha <= 0) {
                 particles.splice(i, 1);
                 continue;
             }
-            ctx.fillStyle = `rgba(255, 117, 143, ${p.alpha})`;
-            ctx.font = `bold ${p.size}px "Courier New", monospace`;
+            ctx.fillStyle = `rgba(255, 130, 160, ${p.alpha})`;
             ctx.fillText(p.char, p.x, p.y);
         }
 
-        requestAnimationFrame(draw);
+        requestAnimationFrame(render);
     }
 
-    draw();
+    setTimeout(() => spawnParticles(25), 700);
+    requestAnimationFrame(render);
 </script>
 
 </body>

@@ -13,7 +13,7 @@
             -webkit-tap-highlight-color: transparent;
         }
         body {
-            background-color: #030305;
+            background-color: #020203;
             color: #ff4d6d;
             font-family: 'Courier New', Courier, monospace;
             display: flex;
@@ -33,7 +33,7 @@
             height: 22vh;
             width: 100%;
             max-width: 380px;
-            padding: 0 20px 20px;
+            padding: 0 20px 22px;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -47,22 +47,22 @@
             font-weight: 600;
             color: #ff758f;
             margin-bottom: 6px;
-            letter-spacing: 0.4px;
+            text-shadow: 0 0 12px rgba(255, 77, 109, 0.45);
         }
         .wish-text {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            font-size: 13px;
+            font-size: 13.5px;
             line-height: 1.4;
-            color: #b8929a;
-            min-height: 36px;
-            margin-bottom: 10px;
+            color: #d4a3ad;
+            min-height: 38px;
+            margin-bottom: 12px;
         }
         .bloom-btn {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: rgba(255, 51, 95, 0.14);
-            border: 1px solid rgba(255, 77, 109, 0.45);
-            color: #ff8fa3;
-            padding: 9px 24px;
+            background: rgba(255, 51, 95, 0.15);
+            border: 1px solid rgba(255, 90, 120, 0.5);
+            color: #ff9eb0;
+            padding: 9px 26px;
             border-radius: 99px;
             font-size: 13px;
             font-weight: 600;
@@ -71,13 +71,13 @@
         }
         .bloom-btn:active {
             transform: scale(0.95);
-            background: rgba(255, 51, 95, 0.28);
+            background: rgba(255, 51, 95, 0.3);
         }
     </style>
 </head>
 <body>
 
-<canvas id="asciiCanvas"></canvas>
+<canvas id="roseCanvas"></canvas>
 
 <div class="bottom-panel">
     <div class="name-tag">для тебя, Ксюша ✨</div>
@@ -86,7 +86,7 @@
 </div>
 
 <script>
-    const canvas = document.getElementById('asciiCanvas');
+    const canvas = document.getElementById('roseCanvas');
     const ctx = canvas.getContext('2d');
 
     const wishes = [
@@ -96,17 +96,34 @@
         "оставайся такой же яркой и искренней! этот маленький сюрприз для тебя 🌷"
     ];
 
-    const pattern = "для*тебя*";
+    const phrase = "для*тебя*";
     let width, height, cols, rows;
-    const cellW = 7.2;
-    const cellH = 11.5;
+    const cellW = 6.8;
+    const cellH = 11.2;
 
-    let bloom = 0.08;
+    let bloom = 0.05;
     let targetBloom = 1.0;
     let time = 0;
     let lastTime = performance.now();
     let wishIndex = 1;
     let particles = [];
+
+    // Предрасчёт 16 спиральных лепестков розы (от центра к краям)
+    const petalsData = [];
+    const totalPetals = 16;
+    const goldenAngle = 2.39996323; // Золотой угол для естественной спирали бутона
+    for (let i = 0; i < totalPetals; i++) {
+        const progress = i / (totalPetals - 1); // 0 = самый центр, 1 = крайний лепесток
+        petalsData.push({
+            index: i,
+            progress: progress,
+            baseAngle: i * goldenAngle,
+            // Внутренние лепестки меньше и плотнее, внешние шире и сильнее раскрываются
+            maxDist: 0.12 + progress * 0.52,
+            radiusX: 0.22 + progress * 0.28,
+            radiusY: 0.18 + progress * 0.24
+        });
+    }
 
     function resize() {
         const dpr = window.devicePixelRatio || 1;
@@ -123,73 +140,88 @@
     window.addEventListener('resize', resize);
     resize();
 
-    function spawnParticles(count = 35) {
+    function spawnParticles(count = 40) {
         const cx = width / 2;
         const cy = height / 2;
         for (let i = 0; i < count; i++) {
             const angle = Math.random() * Math.PI * 2;
-            const dist = 30 + Math.random() * 95;
+            const dist = 25 + Math.random() * 110;
             particles.push({
                 x: cx + Math.cos(angle) * dist,
                 y: cy + Math.sin(angle) * dist,
-                vx: (Math.random() - 0.5) * 55,
-                vy: -20 - Math.random() * 45,
+                vx: (Math.random() - 0.5) * 60,
+                vy: -25 - Math.random() * 45,
                 phase: Math.random() * Math.PI * 2,
-                alpha: 1.0,
-                char: pattern[Math.floor(Math.random() * pattern.length)]
+                life: 1.0,
+                char: phrase[Math.floor(Math.random() * phrase.length)]
             });
         }
     }
 
     function rebloom() {
-        if (bloom > 0.85) {
-            bloom = 0.25;
-        }
+        bloom = 0.08;
         targetBloom = 1.0;
-        spawnParticles(45);
+        spawnParticles(50);
         document.getElementById('wishBox').innerText = wishes[wishIndex % wishes.length];
         wishIndex++;
-        document.getElementById('actionBtn').innerText = "ещё раз ✨";
+        document.getElementById('actionBtn').innerText = "раскрыть ещё раз ✨";
     }
 
     canvas.addEventListener('click', rebloom);
 
-    function sampleRose(nx, ny, b, t) {
-        const r = Math.hypot(nx, ny * 1.08);
-        const angle = Math.atan2(ny, nx);
+    // Отрисовка объёмного бутона из перекрывающихся лепестков с тёмной глубиной и яркой кромкой
+    function getPixelBrightness(nx, ny, b, t) {
+        const distFromCenter = Math.hypot(nx, ny);
+        if (distFromCenter > 1.15) return 0;
 
-        const maxR = 0.28 + 0.76 * b;
-        if (r > maxR + 0.12) return 0;
+        let finalBright = 0;
 
-        let maxShade = 0;
-        const totalRings = 6;
+        // Проходим от внутренних лепестков к внешним (внешние перекрывают внутренние, создавая 3D-объём)
+        for (let i = 0; i < totalPetals; i++) {
+            const p = petalsData[i];
+            // Плавная задержка раскрытия: сначала центральные, потом внешние
+            const localBloom = Math.max(0.08, Math.min(1.0, (b * 1.35) - p.progress * 0.35));
+            const angle = p.baseAngle + Math.sin(t * 0.9 + p.index * 0.5) * 0.04;
 
-        for (let ring = 0; ring < totalRings; ring++) {
-            const ringProgress = ring / (totalRings - 1);
-            const ringBloom = Math.max(0.05, Math.min(1, b * 1.25 - ringProgress * 0.25));
+            // Смещение центра лепестка от центра цветка
+            const dist = p.maxDist * localBloom;
+            const px = Math.cos(angle) * dist;
+            const py = Math.sin(angle) * dist * 0.95;
 
-            const petals = ring < 2 ? 3 : 5;
-            const twist = ring * 1.15 + Math.sin(t * 0.8 + ring) * 0.04;
+            // Переводим координаты точки в систему координат лепестка
+            const dx = nx - px;
+            const dy = ny - py;
+            const cosA = Math.cos(-angle);
+            const sinA = Math.sin(-angle);
+            const lx = dx * cosA - dy * sinA;
+            const ly = dx * sinA + dy * cosA;
 
-            const wave = Math.cos(petals * (angle + twist));
-            const lobe = 0.78 + 0.26 * wave + 0.08 * Math.cos(2 * petals * (angle + twist));
+            // Форма лепестка: чуть вытянутый овал с лёгкой волной по краю
+            const rx = p.radiusX * (0.45 + 0.55 * localBloom);
+            const ry = p.radiusY * (0.5 + 0.5 * localBloom);
 
-            const outerR = (0.14 + ringProgress * 0.78 * ringBloom) * lobe;
-            const innerR = outerR * (ring === 0 ? 0.0 : 0.42);
+            // Искажение края лепестка для реалистичного изгиба
+            const edgeWave = 1.0 + 0.08 * Math.sin(Math.atan2(ly, lx) * 3 + p.index);
+            const normDist = Math.hypot(lx / rx, ly / ry) / edgeWave;
 
-            if (r <= outerR && r >= innerR * 0.7) {
-                const localPos = (r - innerR * 0.7) / Math.max(0.01, outerR - innerR * 0.7);
-                const edgeHighlight = Math.pow(localPos, 1.35);
-                const rim = localPos > 0.88 ? 0.28 : 0;
-                const shade = Math.min(1, 0.18 + edgeHighlight * 0.72 + rim);
+            if (normDist <= 1.0) {
+                // Внутри лепестка: чем ближе к внешнему краю (lx > 0 и normDist -> 1), тем ярче!
+                // У основания лепестка (внутри бутона) — глубокая тень (0.14)
+                const radialGrad = Math.pow(normDist, 1.8);
+                const directionalLight = Math.max(0, (lx / rx + 0.6) / 1.6);
+                let shade = 0.14 + radialGrad * 0.55 + directionalLight * 0.25;
 
-                if (shade > maxShade) {
-                    maxShade = shade;
+                // Яркий светящийся кант по самой кромке лепестка (как в bloom.py)
+                if (normDist > 0.86) {
+                    shade += (normDist - 0.86) * 2.4;
                 }
+
+                // Внешний лепесток перекрывает то, что под ним, создавая чёткую границу тени
+                finalBright = Math.min(1.0, shade);
             }
         }
 
-        return maxShade;
+        return finalBright;
     }
 
     function render(now) {
@@ -197,62 +229,66 @@
         lastTime = now;
         time += dt;
 
-        bloom += (targetBloom - bloom) * (1 - Math.exp(-2.2 * dt));
-        const breathe = Math.sin(time * 1.6) * 0.018 * bloom;
-        const currentBloom = Math.max(0.08, bloom + breathe);
+        // Плавное распускание + лёгкое дыхание
+        bloom += (targetBloom - bloom) * (1 - Math.exp(-1.8 * dt));
+        const breathe = Math.sin(time * 1.5) * 0.02 * bloom;
+        const currentBloom = Math.max(0.06, bloom + breathe);
 
-        ctx.fillStyle = '#030305';
+        ctx.fillStyle = '#020203';
         ctx.fillRect(0, 0, width, height);
 
-        ctx.font = 'bold 10.5px "Courier New", monospace';
+        ctx.font = 'bold 10px "Courier New", monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
-        const minDim = Math.min(width, height * 1.05);
+        const size = Math.min(width, height * 1.02) * 0.46;
         const cx = width / 2;
         const cy = height / 2;
 
-        for (let row = 0; row < rows; row++) {
-            const py = (row + 0.5) * cellH;
-            const ny = (py - cy) / (minDim * 0.46);
-            if (Math.abs(ny) > 1.25) continue;
+        // Сплошная матрица символов "для*тебя*"
+        for (let r = 0; r < rows; r++) {
+            const py = (r + 0.5) * cellH;
+            const ny = (py - cy) / size;
+            if (Math.abs(ny) > 1.2) continue;
 
-            for (let col = 0; col < cols; col++) {
-                const px = (col + 0.5) * cellW;
-                const nx = (px - cx) / (minDim * 0.46);
-                if (Math.abs(nx) > 1.25) continue;
+            for (let c = 0; c < cols; c++) {
+                const px = (c + 0.5) * cellW;
+                const nx = (px - cx) / size;
+                if (Math.abs(nx) > 1.2) continue;
 
-                const shade = sampleRose(nx, ny, currentBloom, time);
-                if (shade > 0.08) {
-                    const r = Math.round(95 + 160 * shade);
-                    const g = Math.round(8 + 95 * Math.pow(shade, 2.4));
-                    const b = Math.round(35 + 130 * Math.pow(shade, 1.8));
+                const bright = getPixelBrightness(nx, ny, currentBloom, time);
+                if (bright > 0.08) {
+                    // Точная палитра как на видео: тёмно-вишнёвый -> насыщенный алый -> светло-розовый блик
+                    const red = Math.round(80 + 175 * bright);
+                    const green = Math.round(5 + 135 * Math.pow(bright, 2.7));
+                    const blue = Math.round(25 + 165 * Math.pow(bright, 2.1));
 
-                    ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
-                    const ch = pattern[(row * 3 + col) % pattern.length];
+                    ctx.fillStyle = `rgb(${red}, ${green}, ${blue})`;
+                    const ch = phrase[(r * 4 + c) % phrase.length];
                     ctx.fillText(ch, px, py);
                 }
             }
         }
 
+        // Частицы-буквы по формуле из видео (p.vx, p.y += sin(t*3 + phase))
         for (let i = particles.length - 1; i >= 0; i--) {
             const p = particles[i];
             p.x += p.vx * dt;
             p.y += (p.vy + Math.sin(time * 3 + p.phase) * 18) * dt;
-            p.alpha -= 0.75 * dt;
+            p.life -= 0.65 * dt;
 
-            if (p.alpha <= 0) {
+            if (p.life <= 0) {
                 particles.splice(i, 1);
                 continue;
             }
-            ctx.fillStyle = `rgba(255, 130, 160, ${p.alpha})`;
+            ctx.fillStyle = `rgba(255, 140, 170, ${p.life})`;
             ctx.fillText(p.char, p.x, p.y);
         }
 
         requestAnimationFrame(render);
     }
 
-    setTimeout(() => spawnParticles(25), 700);
+    setTimeout(() => spawnParticles(35), 600);
     requestAnimationFrame(render);
 </script>
 
